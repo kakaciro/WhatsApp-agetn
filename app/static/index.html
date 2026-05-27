@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WhatsApp 管理面板</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0b141a;--bg2:#111b21;--bg3:#1f2c34;--bg4:#2a3942;--green:#00a884;--green2:#005c4b;--text:#e9edef;--text2:#8696a0;--border:#2a3942;--msg-in:#1f2c34;--msg-out:#005c4b;--red:#ea4335;--blue:#53bdeb}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);height:100vh;overflow:hidden}
+/* Login */
+#login-screen{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:100}
+#login-screen.hidden{display:none}
+.login-box{background:var(--bg3);padding:40px;border-radius:16px;text-align:center;box-shadow:0 4px 24px rgba(0,0,0,.4)}
+.login-box h1{font-size:24px;margin-bottom:8px}
+.login-box p{color:var(--text2);margin-bottom:24px}
+.login-box input{width:100%;padding:12px 16px;background:var(--bg4);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;margin-bottom:16px;outline:none}
+.login-box input:focus{border-color:var(--green)}
+.login-box button{width:100%;padding:12px;background:var(--green);color:#fff;border:none;border-radius:8px;font-size:16px;cursor:pointer;font-weight:600}
+.login-box button:hover{background:#009975}
+/* Layout */
+#app{display:none;height:100vh}
+#app.visible{display:flex}
+/* Sidebar */
+.sidebar{width:64px;background:var(--bg2);display:flex;flex-direction:column;align-items:center;padding:12px 0;gap:4px;border-right:1px solid var(--border)}
+.nav-btn{width:48px;height:48px;border:none;background:transparent;border-radius:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--text2);font-size:20px;transition:.2s}
+.nav-btn:hover,.nav-btn.active{background:var(--bg3);color:var(--green)}
+.nav-btn svg{width:24px;height:24px;fill:currentColor}
+.nav-spacer{flex:1}
+/* Main */
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.header{padding:16px 24px;background:var(--bg2);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:16px;min-height:60px}
+.header h2{font-size:18px;font-weight:600}
+.header-actions{margin-left:auto;display:flex;gap:8px}
+.content{flex:1;overflow-y:auto;padding:24px}
+/* Panels */
+.panel{display:none}
+.panel.active{display:block}
+/* Cards */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:24px}
+.stat-card{background:var(--bg3);padding:20px;border-radius:12px;border:1px solid var(--border)}
+.stat-card .label{font-size:13px;color:var(--text2);margin-bottom:4px}
+.stat-card .value{font-size:28px;font-weight:700}
+.stat-card .value.green{color:var(--green)}
+.stat-card .value.red{color:var(--red)}
+.stat-card .value.blue{color:var(--blue)}
+/* Status dot */
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.dot.green{background:var(--green)}
+.dot.red{background:var(--red)}
+.dot.yellow{background:#f59e0b}
+/* Tables */
+.table-wrap{background:var(--bg3);border-radius:12px;border:1px solid var(--border);overflow:hidden}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;padding:12px 16px;font-size:13px;color:var(--text2);font-weight:600;border-bottom:1px solid var(--border);background:var(--bg4)}
+td{padding:12px 16px;font-size:14px;border-bottom:1px solid var(--border)}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:rgba(0,168,132,.05)}
+/* Buttons */
+.btn{padding:8px 16px;border:none;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600;transition:.2s}
+.btn-primary{background:var(--green);color:#fff}
+.btn-primary:hover{background:#009975}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}
+.btn-outline:hover{border-color:var(--green);color:var(--green)}
+.btn-danger{background:var(--red);color:#fff}
+.btn-danger:hover{background:#d32f2f}
+.btn-sm{padding:6px 12px;font-size:12px}
+/* Forms */
+.form-row{display:flex;gap:12px;margin-bottom:16px}
+.form-group{flex:1}
+.form-group label{display:block;font-size:13px;color:var(--text2);margin-bottom:6px}
+.form-group input,.form-group select,.form-group textarea{width:100%;padding:10px 12px;background:var(--bg4);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;outline:none;font-family:inherit}
+.form-group input:focus,.form-group textarea:focus{border-color:var(--green)}
+.form-group textarea{resize:vertical;min-height:80px}
+/* Badges */
+.badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600}
+.badge-sent{background:rgba(83,189,237,.15);color:var(--blue)}
+.badge-delivered{background:rgba(0,168,132,.15);color:var(--green)}
+.badge-read,.badge-played{background:rgba(0,168,132,.25);color:var(--green)}
+.badge-failed{background:rgba(234,67,53,.15);color:var(--red)}
+.badge-inbound{background:rgba(83,189,237,.15);color:var(--blue)}
+.badge-outbound{background:rgba(0,168,132,.15);color:var(--green)}
+/* Chat */
+.chat-container{display:flex;gap:24px;height:calc(100vh - 130px)}
+.conv-list{width:320px;background:var(--bg3);border-radius:12px;border:1px solid var(--border);overflow-y:auto;flex-shrink:0}
+.conv-item{padding:14px 16px;border-bottom:1px solid var(--border);cursor:pointer;transition:.15s}
+.conv-item:hover,.conv-item.active{background:var(--bg4)}
+.conv-item .conv-phone{font-weight:600;font-size:14px}
+.conv-item .conv-time{font-size:11px;color:var(--text2);float:right}
+.conv-item .conv-preview{font-size:13px;color:var(--text2);margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-area{flex:1;background:var(--bg3);border-radius:12px;border:1px solid var(--border);display:flex;flex-direction:column}
+.chat-messages{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:8px}
+.msg-bubble{max-width:65%;padding:10px 14px;border-radius:12px;font-size:14px;line-height:1.5;position:relative}
+.msg-bubble.inbound{background:var(--bg4);align-self:flex-start;border-bottom-left-radius:4px;border:1px solid var(--border)}
+.msg-bubble.outbound{background:var(--msg-out);align-self:flex-end;border-bottom-right-radius:4px}
+.msg-bubble .msg-label{font-size:11px;color:var(--text2);margin-bottom:4px}
+.msg-bubble .msg-time{font-size:11px;color:rgba(255,255,255,.5);margin-top:4px;text-align:right}
+.chat-input{padding:12px 16px;border-top:1px solid var(--border);display:flex;gap:8px}
+.chat-input input{flex:1;padding:10px 14px;background:var(--bg4);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;outline:none}
+.chat-input input:focus{border-color:var(--green)}
+/* Modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:50}
+.modal-overlay.hidden{display:none}
+.modal{background:var(--bg3);border-radius:16px;padding:24px;width:480px;max-width:90vw;max-height:80vh;overflow-y:auto;border:1px solid var(--border)}
+.modal h3{margin-bottom:16px;font-size:18px}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:20px}
+/* Scrollbar */
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--text2)}
+/* Empty state */
+.empty{text-align:center;padding:40px;color:var(--text2)}
+.empty svg{width:48px;height:48px;fill:var(--text2);margin-bottom:12px;opacity:.5}
+/* Toast */
+.toast{position:fixed;bottom:24px;right:24px;background:var(--green);color:#fff;padding:12px 20px;border-radius:8px;font-size:14px;z-index:200;animation:fadeIn .3s}
+.toast.error{background:var(--red)}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+</style>
+</head>
+<body>
+
+<!-- Login Screen -->
+<div id="login-screen">
+  <div class="login-box">
+    <h1>WhatsApp 管理面板</h1>
+    <p>请输入 API Token 登录</p>
+    <input type="password" id="token-input" placeholder="输入 Token..." onkeydown="if(event.key==='Enter')doLogin()">
+    <button onclick="doLogin()">登录</button>
+  </div>
+</div>
+
+<!-- Main App -->
+<div id="app">
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <button class="nav-btn active" data-panel="dashboard" title="仪表盘">
+      <svg viewBox="0 0 24 24"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>
+    </button>
+    <button class="nav-btn" data-panel="messages" title="消息">
+      <svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z"/></svg>
+    </button>
+    <button class="nav-btn" data-panel="contacts" title="联系人">
+      <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+    </button>
+    <button class="nav-btn" data-panel="conversations" title="会话">
+      <svg viewBox="0 0 24 24"><path d="M21 6h-2v9H6v2c0 .55.45 1 1 1h11l4 4V7c0-.55-.45-1-1-1zm-4 6V3c0-.55-.45-1-1-1H3c-.55 0-1 .45-1 1v14l4-4h10c.55 0 1-.45 1-1z"/></svg>
+    </button>
+    <button class="nav-btn" data-panel="settings" title="设置">
+      <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.488.488 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 00-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+    </button>
+    <div class="nav-spacer"></div>
+    <button class="nav-btn" onclick="doLogout()" title="退出登录">
+      <svg viewBox="0 0 24 24"><path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/></svg>
+    </button>
+  </div>
+
+  <!-- Main Content -->
+  <div class="main">
+    <!-- Dashboard -->
+    <div class="panel active" id="panel-dashboard">
+      <div class="header"><h2>仪表盘</h2>
+        <div class="header-actions"><button class="btn btn-outline" onclick="refreshDashboard()">刷新</button></div>
+      </div>
+      <div class="content">
+        <div class="stats">
+          <div class="stat-card"><div class="label">WhatsApp 连接</div><div class="value" id="st-wa">--</div></div>
+          <div class="stat-card"><div class="label">已连接 Agent</div><div class="value green" id="st-agents">--</div></div>
+          <div class="stat-card"><div class="label">消息总数</div><div class="value blue" id="st-msgs">--</div></div>
+          <div class="stat-card"><div class="label">联系人</div><div class="value" id="st-contacts">--</div></div>
+        </div>
+        <h3 style="margin-bottom:12px">最近消息</h3>
+        <div class="table-wrap"><table><thead><tr><th>方向</th><th>内容</th><th>状态</th><th>时间</th></tr></thead><tbody id="recent-msgs"></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- Messages -->
+    <div class="panel" id="panel-messages">
+      <div class="header"><h2>消息管理</h2>
+        <div class="header-actions">
+          <select id="msg-filter" class="btn btn-outline" style="padding:8px 12px" onchange="loadMessages()">
+            <option value="">全部</option><option value="inbound">收到</option><option value="outbound">发出</option>
+          </select>
+          <button class="btn btn-primary" onclick="openSendMsgModal()">发送消息</button>
+        </div>
+      </div>
+      <div class="content">
+        <div class="table-wrap"><table><thead><tr><th>方向</th><th>内容</th><th>状态</th><th>类型</th><th>时间</th></tr></thead><tbody id="msg-list"></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- Contacts -->
+    <div class="panel" id="panel-contacts">
+      <div class="header"><h2>联系人</h2>
+        <div class="header-actions">
+          <input type="text" id="contact-search" placeholder="搜索联系人..." style="padding:8px 12px;background:var(--bg4);border:1px solid var(--border);border-radius:8px;color:var(--text);outline:none;width:200px" onkeydown="if(event.key==='Enter')loadContacts()">
+          <button class="btn btn-primary" onclick="openContactModal()">添加联系人</button>
+        </div>
+      </div>
+      <div class="content">
+        <div class="table-wrap"><table><thead><tr><th>姓名</th><th>电话</th><th>标签</th><th>退订</th><th>最后联系</th><th>操作</th></tr></thead><tbody id="contact-list"></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- Conversations -->
+    <div class="panel" id="panel-conversations">
+      <div class="header"><h2>会话管理</h2></div>
+      <div class="content">
+        <div class="chat-container">
+          <div class="conv-list" id="conv-list"></div>
+          <div class="chat-area">
+            <div class="chat-messages" id="chat-messages">
+              <div class="empty"><p>选择一个会话查看消息</p></div>
+            </div>
+            <div class="chat-input">
+              <input type="text" id="chat-input" placeholder="输入消息..." onkeydown="if(event.key==='Enter')sendChatMsg()">
+              <button class="btn btn-primary" onclick="sendChatMsg()">发送</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings -->
+    <div class="panel" id="panel-settings">
+      <div class="header"><h2>设置</h2></div>
+      <div class="content">
+        <div class="stats">
+          <div class="stat-card">
+            <div class="label">WhatsApp 连接状态</div>
+            <div class="value" id="set-wa-status">--</div>
+            <button class="btn btn-outline btn-sm" style="margin-top:8px" onclick="reconnectBaileys()">重新连接</button>
+          </div>
+          <div class="stat-card">
+            <div class="label">API Token</div>
+            <div style="margin-top:8px"><input type="text" id="set-token-display" readonly style="width:100%;padding:8px;background:var(--bg4);border:1px solid var(--border);border-radius:6px;color:var(--text2);font-size:13px"></div>
+          </div>
+          <div class="stat-card">
+            <div class="label">自动回复 Agent</div>
+            <div class="value" id="set-agent-status">--</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Send Message Modal -->
+<div class="modal-overlay hidden" id="send-modal">
+  <div class="modal">
+    <h3>发送消息</h3>
+    <div class="form-group" style="margin-bottom:16px"><label>手机号码</label><input type="text" id="send-to" placeholder="+8613800138000"></div>
+    <div class="form-group"><label>消息内容</label><textarea id="send-text" placeholder="输入消息内容..."></textarea></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('send-modal')">取消</button>
+      <button class="btn btn-primary" onclick="doSendMessage()">发送</button>
+    </div>
+  </div>
+</div>
+
+<!-- Contact Modal -->
+<div class="modal-overlay hidden" id="contact-modal">
+  <div class="modal">
+    <h3 id="contact-modal-title">添加联系人</h3>
+    <input type="hidden" id="contact-edit-id">
+    <div class="form-row">
+      <div class="form-group"><label>电话</label><input type="text" id="contact-phone" placeholder="+8613800138000"></div>
+      <div class="form-group"><label>姓名</label><input type="text" id="contact-name" placeholder="张三"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>邮箱</label><input type="text" id="contact-email" placeholder="zhangsan@example.com"></div>
+      <div class="form-group"><label>标签</label><input type="text" id="contact-tags" placeholder="VIP, 客户"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('contact-modal')">取消</button>
+      <button class="btn btn-primary" onclick="doSaveContact()">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = '/api/v1';
+let token = localStorage.getItem('wa_token') || '';
+
+function headers() { return { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }; }
+
+async function api(path, opts = {}) {
+  const resp = await fetch(`${API}${path}`, { headers: headers(), ...opts });
+  if (resp.status === 401 || resp.status === 403) { doLogout(); throw new Error('认证失败'); }
+  if (!resp.ok) throw new Error(`请求失败: ${resp.status}`);
+  return resp.json();
+}
+
+// Auth
+function doLogin() {
+  token = document.getElementById('token-input').value.trim();
+  if (!token) return;
+  localStorage.setItem('wa_token', token);
+  initApp();
+}
+
+function doLogout() {
+  token = '';
+  localStorage.removeItem('wa_token');
+  document.getElementById('app').classList.remove('visible');
+  document.getElementById('login-screen').classList.remove('hidden');
+}
+
+async function initApp() {
+  try {
+    await fetch('/health', { headers: headers() });
+    document.getElementById('login-screen').classList.add('hidden');
+    document.getElementById('app').classList.add('visible');
+    document.getElementById('set-token-display').value = token.substring(0, 20) + '...';
+    refreshDashboard();
+  } catch (e) { toast('连接失败', true); }
+}
+
+// Nav
+document.querySelectorAll('.nav-btn[data-panel]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.getElementById('panel-' + btn.dataset.panel).classList.add('active');
+    const loaders = { dashboard: refreshDashboard, messages: loadMessages, contacts: loadContacts, conversations: loadConversations, settings: loadSettings };
+    loaders[btn.dataset.panel]?.();
+  });
+});
+
+// Dashboard
+async function refreshDashboard() {
+  try {
+    const [wa, agents, msgs, contacts] = await Promise.all([
+      api('/baileys/status'),
+      api('/baileys/agents/status'),
+      api('/messages?limit=100'),
+      api('/contacts?limit=1'),
+    ]);
+    document.getElementById('st-wa').innerHTML = wa.state === 'connected' ? '<span class="dot green"></span>已连接' : '<span class="dot red"></span>未连接';
+    document.getElementById('st-agents').textContent = agents.connected_agents;
+    document.getElementById('st-msgs').textContent = msgs.total;
+    document.getElementById('st-contacts').textContent = contacts.length || 0;
+
+    const recent = await api('/messages?limit=10');
+    const tbody = document.getElementById('recent-msgs');
+    tbody.innerHTML = recent.items.map(m => `<tr>
+      <td><span class="badge badge-${m.direction}">${fmtDir(m.direction)}</span></td>
+      <td>${esc(m.content).substring(0, 60)}</td>
+      <td><span class="badge badge-${m.status}">${fmtStatus(m.status)}</span></td>
+      <td style="color:var(--text2);font-size:13px">${fmtTime(m.created_at)}</td>
+    </tr>`).join('');
+  } catch (e) { console.error(e); }
+}
+
+// Messages
+async function loadMessages() {
+  try {
+    const dir = document.getElementById('msg-filter').value;
+    const qs = dir ? `?direction=${dir}&limit=100` : '?limit=100';
+    const data = await api('/messages' + qs);
+    const tbody = document.getElementById('msg-list');
+    tbody.innerHTML = data.items.map(m => `<tr>
+      <td><span class="badge badge-${m.direction}">${fmtDir(m.direction)}</span></td>
+      <td>${esc(m.content).substring(0, 80)}</td>
+      <td><span class="badge badge-${m.status}">${fmtStatus(m.status)}</span></td>
+      <td style="color:var(--text2)">${fmtType(m.message_type)}</td>
+      <td style="color:var(--text2);font-size:13px">${fmtTime(m.created_at)}</td>
+    </tr>`).join('');
+  } catch (e) { console.error(e); }
+}
+
+function openSendMsgModal() { document.getElementById('send-modal').classList.remove('hidden'); }
+
+async function doSendMessage() {
+  const to = document.getElementById('send-to').value.trim();
+  const text = document.getElementById('send-text').value.trim();
+  if (!to || !text) return toast('请填写手机号和消息内容', true);
+  try {
+    await api('/messages/send', { method: 'POST', body: JSON.stringify({ to, text }) });
+    closeModal('send-modal');
+    document.getElementById('send-to').value = '';
+    document.getElementById('send-text').value = '';
+    toast('消息已发送！');
+    loadMessages();
+  } catch (e) { toast('发送失败: ' + e.message, true); }
+}
+
+// Contacts
+async function loadContacts() {
+  try {
+    const search = document.getElementById('contact-search').value;
+    const qs = search ? `?search=${encodeURIComponent(search)}` : '';
+    const data = await api('/contacts' + qs);
+    const tbody = document.getElementById('contact-list');
+    tbody.innerHTML = data.map(c => `<tr>
+      <td>${esc(c.name || '--')}</td>
+      <td>${esc(c.phone_number)}</td>
+      <td>${(c.tags || []).map(t => `<span class="badge badge-sent">${esc(t)}</span>`).join(' ')}</td>
+      <td>${c.opt_out ? '<span class="badge badge-failed">已退订</span>' : '<span class="badge badge-delivered">活跃</span>'}</td>
+      <td style="color:var(--text2);font-size:13px">${c.last_contacted_at ? fmtTime(c.last_contacted_at) : '--'}</td>
+      <td>
+        <button class="btn btn-outline btn-sm" onclick="editContact('${c.id}','${esc(c.phone_number)}','${esc(c.name||'')}','${esc(c.email||'')}','${(c.tags||[]).join(', ')}')">编辑</button>
+      </td>
+    </tr>`).join('');
+  } catch (e) { console.error(e); }
+}
+
+function openContactModal() {
+  document.getElementById('contact-modal-title').textContent = '添加联系人';
+  document.getElementById('contact-edit-id').value = '';
+  document.getElementById('contact-phone').value = '';
+  document.getElementById('contact-name').value = '';
+  document.getElementById('contact-email').value = '';
+  document.getElementById('contact-tags').value = '';
+  document.getElementById('contact-modal').classList.remove('hidden');
+}
+
+function editContact(id, phone, name, email, tags) {
+  document.getElementById('contact-modal-title').textContent = '编辑联系人';
+  document.getElementById('contact-edit-id').value = id;
+  document.getElementById('contact-phone').value = phone;
+  document.getElementById('contact-name').value = name;
+  document.getElementById('contact-email').value = email;
+  document.getElementById('contact-tags').value = tags;
+  document.getElementById('contact-modal').classList.remove('hidden');
+}
+
+async function doSaveContact() {
+  const id = document.getElementById('contact-edit-id').value;
+  const phone = document.getElementById('contact-phone').value.trim();
+  const name = document.getElementById('contact-name').value.trim();
+  const email = document.getElementById('contact-email').value.trim();
+  const tags = document.getElementById('contact-tags').value.split(',').map(t => t.trim()).filter(Boolean);
+  if (!phone) return toast('请输入电话号码', true);
+  try {
+    if (id) {
+      await api(`/contacts/${id}`, { method: 'PUT', body: JSON.stringify({ name, email, tags }) });
+    } else {
+      await api('/contacts', { method: 'POST', body: JSON.stringify({ phone_number: phone, name, email, tags }) });
+    }
+    closeModal('contact-modal');
+    toast('联系人已保存！');
+    loadContacts();
+  } catch (e) { toast('保存失败: ' + e.message, true); }
+}
+
+// Conversations
+let activeConvId = null;
+
+async function loadConversations() {
+  try {
+    const data = await api('/conversations?limit=50');
+    const list = document.getElementById('conv-list');
+    list.innerHTML = data.map(c => {
+      const displayName = esc(c.name || c.phone_number || c.contact_id);
+      const phone = esc(c.phone_number || '');
+      return `<div class="conv-item" data-id="${c.id}" data-phone="${phone}" onclick="selectConv('${c.id}', '${phone}')">
+      <span class="conv-time">${fmtTime(c.last_message_at || c.created_at)}</span>
+      <div class="conv-phone">${displayName}</div>
+      <div class="conv-preview">${esc(c.status)}</div>
+    </div>`;
+    }).join('') || '<div class="empty"><p>暂无会话</p></div>';
+  } catch (e) { console.error(e); }
+}
+
+async function selectConv(convId, contactId) {
+  activeConvId = convId;
+  document.querySelectorAll('.conv-item').forEach(el => el.classList.toggle('active', el.dataset.id === convId));
+  try {
+    const data = await api(`/conversations/${convId}`);
+    const area = document.getElementById('chat-messages');
+    const msgs = (data.recent_messages || [])
+      .slice()
+      .sort((a, b) => messageTime(a) - messageTime(b));
+    area.innerHTML = msgs.map(m => `<div class="msg-bubble ${m.direction}">
+      <div class="msg-label">${m.direction === 'inbound' ? '用户消息' : '自动回复/发送'}</div>
+      <div>${esc(m.content)}</div>
+      <div class="msg-time">${fmtTime(m.created_at)}</div>
+    </div>`).join('') || '<div class="empty"><p>暂无消息</p></div>';
+    const firstInbound = area.querySelector('.msg-bubble.inbound');
+    if (firstInbound) firstInbound.scrollIntoView({ block: 'center' });
+    else area.scrollTop = area.scrollHeight;
+  } catch (e) { console.error(e); }
+}
+
+async function sendChatMsg() {
+  if (!activeConvId) return toast('请先选择一个会话', true);
+  const input = document.getElementById('chat-input');
+  const text = input.value.trim();
+  if (!text) return;
+  try {
+    const conv = await api(`/conversations/${activeConvId}`);
+    if (!conv.phone_number) return toast('无法获取联系人电话号码', true);
+    await api('/messages/send', { method: 'POST', body: JSON.stringify({ to: conv.phone_number, text, conversation_id: activeConvId }) });
+    input.value = '';
+    selectConv(activeConvId, conv.phone_number);
+    toast('已发送！');
+  } catch (e) { toast('发送失败: ' + e.message, true); }
+}
+
+// Settings
+async function loadSettings() {
+  try {
+    const [wa, agents] = await Promise.all([api('/baileys/status'), api('/baileys/agents/status')]);
+    document.getElementById('set-wa-status').innerHTML = wa.state === 'connected' ? '<span class="dot green"></span>已连接' : '<span class="dot red"></span>未连接';
+    document.getElementById('set-agent-status').innerHTML = `<span class="dot ${agents.connected_agents > 0 ? 'green' : 'yellow'}"></span>${agents.connected_agents} 个已连接`;
+  } catch (e) { console.error(e); }
+}
+
+async function reconnectBaileys() {
+  try {
+    await api('/baileys/reconnect', { method: 'POST' });
+    toast('正在重新连接...');
+    setTimeout(loadSettings, 3000);
+  } catch (e) { toast('重连失败: ' + e.message, true); }
+}
+
+// Utils
+function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+function esc(s) { const d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
+function fmtTime(t) {
+  if (!t) return '--';
+  const d = new Date(t);
+  return d.toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+}
+function messageTime(m) {
+  const t = new Date(m.created_at).getTime();
+  return m.direction === 'inbound' ? t + 8 * 60 * 60 * 1000 : t;
+}
+function fmtDir(d) { return d === 'inbound' ? '收到' : '发出'; }
+function fmtStatus(s) { const m = {sent:'已发送',delivered:'已送达',read:'已读',played:'已播放',failed:'失败',pending:'待发送'}; return m[s] || s; }
+function fmtType(t) { const m = {text:'文本',image:'图片',video:'视频',audio:'音频',document:'文件',sticker:'贴纸',location:'位置',contact:'联系人'}; return m[t] || t; }
+function toast(msg, err = false) {
+  const el = document.createElement('div');
+  el.className = 'toast' + (err ? ' error' : '');
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 3000);
+}
+
+// Init
+if (token) initApp();
+</script>
+</body>
+</html>
