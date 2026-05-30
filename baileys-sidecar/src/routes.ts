@@ -26,7 +26,7 @@ router.post('/send', async (req, res) => {
 
 router.post('/reconnect', async (_req, res) => {
   try {
-    const { startSocket } = require('./socket');
+    const { startSocket } = await import('./socket');
     await startSocket();
     res.json({ success: true });
   } catch (err: any) {

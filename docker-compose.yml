@@ -35,6 +35,10 @@ services:
       - "8000:8000"
     env_file:
       - .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://whatsapp:whatsapp@postgres:5432/whatsapp
+      REDIS_URL: redis://redis:6379/0
+      BAILEYS_SIDECAR_URL: http://baileys:3001
     depends_on:
       postgres:
         condition: service_healthy
