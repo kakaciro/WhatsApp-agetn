@@ -55,6 +55,7 @@ services:
     environment:
       API_WEBHOOK_URL: http://api:8000/webhook/incoming
       API_STATUS_URL: http://api:8000/webhook/status
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-}
       PORT: "3001"
 
 volumes:

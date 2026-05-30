@@ -1,5 +1,6 @@
 import asyncio
 import json
+import os
 import re
 import sys
 import httpx
@@ -10,9 +11,10 @@ if sys.platform == "win32":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
-WS_URL = "ws://localhost:8000/ws/agent?token=change-me-to-a-secure-token"
-API_BASE = "http://localhost:8000/api/v1"
-API_TOKEN = "change-me-to-a-secure-token"
+API_TOKEN = os.environ.get("API_BEARER_TOKEN", "")
+API_BASE = os.environ.get("API_BASE_URL", "http://localhost:8000/api/v1")
+_ws_host = os.environ.get("WS_HOST", "localhost:8000")
+WS_URL = f"ws://{_ws_host}/ws/agent?token={API_TOKEN}"
 
 REPLY_TEMPLATES = {
     "zh": "感谢您的消息！我已收到，会尽快回复您。",
@@ -56,7 +58,7 @@ async def send_reply(to: str, text: str):
 
 
 async def run_agent():
-    print(f"Connecting to {WS_URL}...")
+    print(f"Connecting to ws://{_ws_host}/ws/agent ...")
     while True:
         try:
             async with websockets.connect(WS_URL) as ws:
@@ -76,11 +78,10 @@ async def run_agent():
                         content = msg.get("content", "")
                         phone = msg.get("contact_phone", "")
                         name = msg.get("contact_name") or phone
-                        print(f"[DEBUG] Raw content repr: {content!r}")
                         lang = detect_language(content)
                         reply = REPLY_TEMPLATES.get(lang, REPLY_TEMPLATES["en"])
 
-                        print(f"[{lang.upper()}] {name}: {content}")
+                        print(f"[{lang.upper()}] New message from {name}")
                         await send_reply(phone, reply)
 
         except (websockets.ConnectionClosed, ConnectionRefusedError, OSError) as e:

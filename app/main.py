@@ -1,11 +1,14 @@
+import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Query
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Query, Depends
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, FileResponse
 
 from app.models.base import engine, Base
 from app.ws.manager import manager
 from app.config import get_settings
+from app.api.deps import get_current_token
 
 from app.api.webhooks.incoming import router as webhook_router
 from app.api.v1.messages import router as messages_router
@@ -13,6 +16,8 @@ from app.api.v1.contacts import router as contacts_router
 from app.api.v1.conversations import router as conversations_router
 from app.api.v1.outreach import router as outreach_router
 from app.api.v1.health import router as baileys_router
+
+logger = logging.getLogger(__name__)
 
 
 async def _authenticate_ws(token: str | None) -> bool:
@@ -23,6 +28,12 @@ async def _authenticate_ws(token: str | None) -> bool:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    settings = get_settings()
+    if settings.api_bearer_token == "change-me-to-a-secure-token":
+        logger.warning(
+            "API_BEARER_TOKEN is still the default value. "
+            "Set a strong, unique token via the API_BEARER_TOKEN env var."
+        )
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     yield
@@ -35,11 +46,24 @@ async def lifespan(app: FastAPI):
     await engine.dispose()
 
 
+_settings = get_settings()
+
 app = FastAPI(
     title="WhatsApp Monitor API",
     description="WhatsApp Auto-Monitor and Reply System - Agent API",
     version="0.1.0",
     lifespan=lifespan,
+    docs_url="/docs" if _settings.debug else None,
+    redoc_url="/redoc" if _settings.debug else None,
+    openapi_url="/openapi.json" if _settings.debug else None,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_settings.cors_allowed_origins,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "DELETE"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 app.include_router(webhook_router)
@@ -165,5 +189,5 @@ checkStatus();
 
 
 @app.get("/login", response_class=HTMLResponse, tags=["system"])
-async def login_page():
+async def login_page(_token: str = Depends(get_current_token)):
     return QR_PAGE
