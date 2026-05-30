@@ -51,7 +51,6 @@ export async function startSocket(): Promise<void> {
 
   sock = makeWASocket({
     auth: state,
-    printQRInTerminal: true,
     logger: logger,
   });
 
