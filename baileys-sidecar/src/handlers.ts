@@ -5,13 +5,17 @@ const logger = pino({ level: 'info' });
 
 const API_WEBHOOK_URL = process.env.API_WEBHOOK_URL || 'http://localhost:8000/webhook/incoming';
 const API_STATUS_URL = process.env.API_STATUS_URL || 'http://localhost:8000/webhook/status';
+const WEBHOOK_SECRET = process.env.WEBHOOK_SECRET || '';
 
 export async function handleIncomingMessage(msg: BaileysMessage): Promise<void> {
   logger.info({ from: msg.from, id: msg.id }, 'Forwarding message to API');
   try {
     const resp = await fetch(API_WEBHOOK_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(WEBHOOK_SECRET ? { 'X-Webhook-Secret': WEBHOOK_SECRET } : {}),
+      },
       body: JSON.stringify({
         external_message_id: msg.id,
         from_number: msg.from,
@@ -33,7 +37,10 @@ export async function handleStatusUpdate(msgId: string, status: string): Promise
   try {
     const resp = await fetch(API_STATUS_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(WEBHOOK_SECRET ? { 'X-Webhook-Secret': WEBHOOK_SECRET } : {}),
+      },
       body: JSON.stringify({ message_id: msgId, status }),
     });
     if (!resp.ok) {

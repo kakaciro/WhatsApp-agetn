@@ -77,18 +77,27 @@ async def send_outreach_batch(
 
 
 async def get_campaign_stats(db: AsyncSession, campaign_tag: str) -> OutreachStats:
-    result = await db.execute(select(Message))
-    all_messages = result.scalars().all()
+    from sqlalchemy import case, literal_column, cast, String as SAString
 
-    campaign_msgs = [
-        m for m in all_messages
-        if isinstance(m.metadata_, dict) and m.metadata_.get("campaign_tag") == campaign_tag
-    ]
+    base_filter = cast(Message.metadata_["campaign_tag"], SAString) == f'"{campaign_tag}"'
 
-    total = len(campaign_msgs)
-    sent = sum(1 for m in campaign_msgs if m.status == "sent")
-    delivered = sum(1 for m in campaign_msgs if m.status == "delivered")
-    failed = sum(1 for m in campaign_msgs if m.status == "failed")
+    total_q = await db.execute(select(func.count(Message.id)).where(base_filter))
+    total = total_q.scalar_one()
+
+    sent_q = await db.execute(
+        select(func.count(Message.id)).where(base_filter, Message.status == "sent")
+    )
+    sent = sent_q.scalar_one()
+
+    delivered_q = await db.execute(
+        select(func.count(Message.id)).where(base_filter, Message.status == "delivered")
+    )
+    delivered = delivered_q.scalar_one()
+
+    failed_q = await db.execute(
+        select(func.count(Message.id)).where(base_filter, Message.status == "failed")
+    )
+    failed = failed_q.scalar_one()
 
     return OutreachStats(
         campaign_tag=campaign_tag,

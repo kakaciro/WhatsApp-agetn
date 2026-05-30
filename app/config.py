@@ -14,6 +14,10 @@ class Settings(BaseSettings):
 
     # API Auth
     api_bearer_token: str = "change-me-to-a-secure-token"
+    webhook_secret: str = ""
+
+    # CORS
+    cors_allowed_origins: list[str] = []
 
     # Outreach
     outreach_default_delay_ms: int = 5000
@@ -29,6 +33,9 @@ class Settings(BaseSettings):
     whatsapp_business_account_id: str = ""
     whatsapp_app_secret: str = ""
     whatsapp_api_version: str = "v21.0"
+
+    # Debug / Docs
+    debug: bool = False
 
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
 
